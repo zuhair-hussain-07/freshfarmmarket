@@ -1,0 +1,511 @@
+@model FreshFarmMarket.ViewModels.AuditLogListViewModel
+
+@{
+    ViewData["Title"] = "Audit Logs";
+}
+
+<style>
+    .log-row {
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+    }
+    .log-row:hover {
+        background-color: rgba(0, 123, 255, 0.05) !important;
+    }
+    .log-row.expanded {
+        background-color: rgba(0, 123, 255, 0.1) !important;
+    }
+    .log-details {
+        display: none;
+        background-color: #f8f9fa;
+    }
+    .log-details.show {
+        display: table-row;
+    }
+    .log-details td {
+        padding: 0 !important;
+    }
+    .detail-content {
+        padding: 1rem 1.5rem;
+        border-left: 4px solid #0d6efd;
+        margin: 0.5rem 1rem;
+        background: white;
+        border-radius: 0 0.5rem 0.5rem 0;
+    }
+    .expand-icon {
+        transition: transform 0.2s ease;
+        display: inline-block;
+    }
+    .log-row.expanded .expand-icon {
+        transform: rotate(90deg);
+    }
+    .status-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        display: inline-block;
+        margin-right: 6px;
+    }
+    .status-dot.success {
+        background-color: #198754;
+    }
+    .status-dot.failed {
+        background-color: #dc3545;
+    }
+    .action-tag {
+        font-size: 0.75rem;
+        padding: 0.25rem 0.5rem;
+        border-radius: 0.25rem;
+        font-weight: 500;
+    }
+    .filter-card {
+        border: none;
+        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    }
+    .stat-card {
+        border: none;
+        border-radius: 0.5rem;
+        overflow: hidden;
+    }
+    .stat-card .stat-value {
+        font-size: 1.75rem;
+        font-weight: 600;
+    }
+    .table-container {
+        border-radius: 0.5rem;
+        overflow: hidden;
+        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    }
+    .detail-label {
+        font-weight: 600;
+        color: #6c757d;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    .detail-value {
+        font-size: 0.875rem;
+        color: #212529;
+    }
+</style>
+
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1"><i class="bi bi-journal-text text-primary"></i> Audit Logs</h2>
+            <p class="text-muted mb-0">Monitor and track system activity</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-action="ExportAuditLogs" 
+               asp-route-searchEmail="@Model.SearchEmail"
+               asp-route-actionFilter="@Model.ActionFilter"
+               asp-route-statusFilter="@Model.StatusFilter"
+               asp-route-startDate="@Model.StartDate?.ToString("yyyy-MM-dd")"
+               asp-route-endDate="@Model.EndDate?.ToString("yyyy-MM-dd")"
+               class="btn btn-success">
+                <i class="bi bi-download me-1"></i> Export CSV
+            </a>
+            <a asp-action="Index" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i> Dashboard
+            </a>
+        </div>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="stat-card card bg-primary text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="stat-value">@Model.TotalRecords</div>
+                            <div class="small opacity-75">Total Records</div>
+                        </div>
+                        <i class="bi bi-journal-text opacity-50" style="font-size: 2.5rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card card bg-success text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="stat-value">@Model.Logs.Count(l => l.Success)</div>
+                            <div class="small opacity-75">Successful (This Page)</div>
+                        </div>
+                        <i class="bi bi-check-circle opacity-50" style="font-size: 2.5rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card card bg-danger text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="stat-value">@Model.Logs.Count(l => !l.Success)</div>
+                            <div class="small opacity-75">Failed (This Page)</div>
+                        </div>
+                        <i class="bi bi-x-circle opacity-50" style="font-size: 2.5rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card card bg-secondary text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="stat-value">@Model.CurrentPage / @Math.Max(1, Model.TotalPages)</div>
+                            <div class="small opacity-75">Current Page</div>
+                        </div>
+                        <i class="bi bi-file-earmark-text opacity-50" style="font-size: 2.5rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="card filter-card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small text-muted">User Email</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                        <input type="text" name="searchEmail" value="@Model.SearchEmail" 
+                               class="form-control" placeholder="Search by email..." />
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small text-muted">Action Type</label>
+                    <select name="actionFilter" class="form-select">
+                        <option value="">All Actions</option>
+                        @foreach (var action in Model.AvailableActions)
+                        {
+                            <option value="@action" selected="@(Model.ActionFilter == action)">@action</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small text-muted">Status</label>
+                    <select name="statusFilter" class="form-select">
+                        <option value="">All Status</option>
+                        <option value="success" selected="@(Model.StatusFilter == "success")">Success</option>
+                        <option value="failed" selected="@(Model.StatusFilter == "failed")">Failed</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small text-muted">From Date</label>
+                    <input type="date" name="startDate" value="@Model.StartDate?.ToString("yyyy-MM-dd")" 
+                           class="form-control" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small text-muted">To Date</label>
+                    <input type="date" name="endDate" value="@Model.EndDate?.ToString("yyyy-MM-dd")" 
+                           class="form-control" />
+                </div>
+                <div class="col-md-1">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-funnel"></i>
+                    </button>
+                </div>
+            </form>
+            @if (!string.IsNullOrEmpty(Model.SearchEmail) || !string.IsNullOrEmpty(Model.ActionFilter) || 
+                 !string.IsNullOrEmpty(Model.StatusFilter) || Model.StartDate.HasValue || Model.EndDate.HasValue)
+            {
+                <div class="mt-3 pt-3 border-top">
+                    <span class="text-muted small me-2">Active filters:</span>
+                    @if (!string.IsNullOrEmpty(Model.SearchEmail))
+                    {
+                        <span class="badge bg-light text-dark me-1">Email: @Model.SearchEmail</span>
+                    }
+                    @if (!string.IsNullOrEmpty(Model.ActionFilter))
+                    {
+                        <span class="badge bg-light text-dark me-1">Action: @Model.ActionFilter</span>
+                    }
+                    @if (!string.IsNullOrEmpty(Model.StatusFilter))
+                    {
+                        <span class="badge bg-light text-dark me-1">Status: @Model.StatusFilter</span>
+                    }
+                    @if (Model.StartDate.HasValue)
+                    {
+                        <span class="badge bg-light text-dark me-1">From: @Model.StartDate.Value.ToString("MMM dd, yyyy")</span>
+                    }
+                    @if (Model.EndDate.HasValue)
+                    {
+                        <span class="badge bg-light text-dark me-1">To: @Model.EndDate.Value.ToString("MMM dd, yyyy")</span>
+                    }
+                    <a asp-action="AuditLogs" class="btn btn-sm btn-link text-danger p-0 ms-2">
+                        <i class="bi bi-x-circle"></i> Clear all
+                    </a>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Logs Table -->
+    <div class="table-container">
+        <div class="card border-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="bg-dark text-white">
+                        <tr>
+                            <th style="width: 40px;"></th>
+                            <th style="width: 170px;">Timestamp</th>
+                            <th>User</th>
+                            <th style="width: 140px;">Action</th>
+                            <th style="width: 100px;">Status</th>
+                            <th>Summary</th>
+                            <th style="width: 130px;">IP Address</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Logs.Any())
+                        {
+                            @foreach (var log in Model.Logs)
+                            {
+                                <tr class="log-row" data-log-id="@log.Id" onclick="toggleLogDetails(@log.Id)">
+                                    <td class="text-center">
+                                        <i class="bi bi-chevron-right expand-icon text-muted"></i>
+                                    </td>
+                                    <td>
+                                        <div class="fw-medium">@log.Timestamp.ToLocalTime().ToString("MMM dd, yyyy")</div>
+                                        <small class="text-muted">@log.Timestamp.ToLocalTime().ToString("HH:mm:ss")</small>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="bg-secondary rounded-circle d-flex align-items-center justify-content-center me-2" style="width: 32px; height: 32px;">
+                                                <i class="bi bi-person text-white small"></i>
+                                            </div>
+                                            <div>
+                                                <div class="fw-medium">@(log.UserEmail ?? "Unknown")</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="action-tag @log.ActionBadgeClass">@log.Action</span>
+                                    </td>
+                                    <td>
+                                        <span class="status-dot @(log.Success ? "success" : "failed")"></span>
+                                        <span class="@(log.Success ? "text-success" : "text-danger") fw-medium">
+                                            @log.StatusText
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="text-muted">
+                                            @if (!string.IsNullOrEmpty(log.Details))
+                                            {
+                                                @(log.Details.Length > 40 ? log.Details.Substring(0, 40) + "..." : log.Details)
+                                            }
+                                            else
+                                            {
+                                                <span class="fst-italic">No details</span>
+                                            }
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <code class="small">@(log.IpAddress ?? "-")</code>
+                                    </td>
+                                </tr>
+                                <tr class="log-details" id="details-@log.Id">
+                                    <td colspan="7">
+                                        <div class="detail-content">
+                                            <div class="row">
+                                                <div class="col-md-6">
+                                                    <div class="mb-3">
+                                                        <div class="detail-label">Log ID</div>
+                                                        <div class="detail-value font-monospace">@log.Id</div>
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <div class="detail-label">User ID</div>
+                                                        <div class="detail-value font-monospace small">@(log.UserId ?? "N/A")</div>
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <div class="detail-label">Email</div>
+                                                        <div class="detail-value">@(log.UserEmail ?? "N/A")</div>
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <div class="detail-label">Timestamp</div>
+                                                        <div class="detail-value">@log.Timestamp.ToLocalTime().ToString("F")</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <div class="mb-3">
+                                                        <div class="detail-label">Action</div>
+                                                        <div class="detail-value">
+                                                            <span class="badge @log.ActionBadgeClass">@log.Action</span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <div class="detail-label">Status</div>
+                                                        <div class="detail-value">
+                                                            <span class="badge @log.StatusBadgeClass">@log.StatusText</span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <div class="detail-label">IP Address</div>
+                                                        <div class="detail-value font-monospace">@(log.IpAddress ?? "N/A")</div>
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <div class="detail-label">Details</div>
+                                                        <div class="detail-value">@(log.Details ?? "No additional details")</div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="mt-2 pt-2 border-top">
+                                                <div class="detail-label">User Agent</div>
+                                                <div class="detail-value small text-muted" style="word-break: break-all;">
+                                                    @(log.UserAgent ?? "Not recorded")
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="7" class="text-center py-5">
+                                    <i class="bi bi-journal-x text-muted" style="font-size: 3rem;"></i>
+                                    <p class="mt-3 mb-1 fw-medium">No audit logs found</p>
+                                    <p class="text-muted small">Try adjusting your filter criteria</p>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (Model.TotalPages > 1)
+            {
+                <div class="card-footer bg-white border-top">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="text-muted small">
+                            Showing @((Model.CurrentPage - 1) * Model.PageSize + 1) - @Math.Min(Model.CurrentPage * Model.PageSize, Model.TotalRecords) of @Model.TotalRecords entries
+                        </div>
+                        <nav>
+                            <ul class="pagination pagination-sm mb-0">
+                                <li class="page-item @(Model.CurrentPage == 1 ? "disabled" : "")">
+                                    <a class="page-link" asp-action="AuditLogs" 
+                                       asp-route-page="1"
+                                       asp-route-searchEmail="@Model.SearchEmail"
+                                       asp-route-actionFilter="@Model.ActionFilter"
+                                       asp-route-statusFilter="@Model.StatusFilter"
+                                       asp-route-startDate="@Model.StartDate?.ToString("yyyy-MM-dd")"
+                                       asp-route-endDate="@Model.EndDate?.ToString("yyyy-MM-dd")">
+                                        <i class="bi bi-chevron-double-left"></i>
+                                    </a>
+                                </li>
+                                <li class="page-item @(Model.CurrentPage == 1 ? "disabled" : "")">
+                                    <a class="page-link" asp-action="AuditLogs" 
+                                       asp-route-page="@(Model.CurrentPage - 1)"
+                                       asp-route-searchEmail="@Model.SearchEmail"
+                                       asp-route-actionFilter="@Model.ActionFilter"
+                                       asp-route-statusFilter="@Model.StatusFilter"
+                                       asp-route-startDate="@Model.StartDate?.ToString("yyyy-MM-dd")"
+                                       asp-route-endDate="@Model.EndDate?.ToString("yyyy-MM-dd")">
+                                        <i class="bi bi-chevron-left"></i>
+                                    </a>
+                                </li>
+
+                                @{
+                                    var startPage = Math.Max(1, Model.CurrentPage - 2);
+                                    var endPage = Math.Min(Model.TotalPages, Model.CurrentPage + 2);
+                                }
+
+                                @for (var i = startPage; i <= endPage; i++)
+                                {
+                                    <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+                                        <a class="page-link" asp-action="AuditLogs" 
+                                           asp-route-page="@i"
+                                           asp-route-searchEmail="@Model.SearchEmail"
+                                           asp-route-actionFilter="@Model.ActionFilter"
+                                           asp-route-statusFilter="@Model.StatusFilter"
+                                           asp-route-startDate="@Model.StartDate?.ToString("yyyy-MM-dd")"
+                                           asp-route-endDate="@Model.EndDate?.ToString("yyyy-MM-dd")">
+                                            @i
+                                        </a>
+                                    </li>
+                                }
+
+                                <li class="page-item @(Model.CurrentPage == Model.TotalPages ? "disabled" : "")">
+                                    <a class="page-link" asp-action="AuditLogs" 
+                                       asp-route-page="@(Model.CurrentPage + 1)"
+                                       asp-route-searchEmail="@Model.SearchEmail"
+                                       asp-route-actionFilter="@Model.ActionFilter"
+                                       asp-route-statusFilter="@Model.StatusFilter"
+                                       asp-route-startDate="@Model.StartDate?.ToString("yyyy-MM-dd")"
+                                       asp-route-endDate="@Model.EndDate?.ToString("yyyy-MM-dd")">
+                                        <i class="bi bi-chevron-right"></i>
+                                    </a>
+                                </li>
+                                <li class="page-item @(Model.CurrentPage == Model.TotalPages ? "disabled" : "")">
+                                    <a class="page-link" asp-action="AuditLogs" 
+                                       asp-route-page="@Model.TotalPages"
+                                       asp-route-searchEmail="@Model.SearchEmail"
+                                       asp-route-actionFilter="@Model.ActionFilter"
+                                       asp-route-statusFilter="@Model.StatusFilter"
+                                       asp-route-startDate="@Model.StartDate?.ToString("yyyy-MM-dd")"
+                                       asp-route-endDate="@Model.EndDate?.ToString("yyyy-MM-dd")">
+                                        <i class="bi bi-chevron-double-right"></i>
+                                    </a>
+                                </li>
+                            </ul>
+                        </nav>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function toggleLogDetails(logId) {
+            var row = document.querySelector('[data-log-id="' + logId + '"]');
+            var details = document.getElementById('details-' + logId);
+            
+            // Close all other expanded rows first
+            document.querySelectorAll('.log-row.expanded').forEach(function(r) {
+                if (r !== row) {
+                    r.classList.remove('expanded');
+                }
+            });
+            document.querySelectorAll('.log-details.show').forEach(function(d) {
+                if (d !== details) {
+                    d.classList.remove('show');
+                }
+            });
+            
+            // Toggle current row
+            row.classList.toggle('expanded');
+            details.classList.toggle('show');
+        }
+
+        // Expand all / Collapse all functionality (keyboard shortcuts)
+        document.addEventListener('keydown', function(e) {
+            if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'SELECT') {
+                if (e.key === 'e' || e.key === 'E') {
+                    document.querySelectorAll('.log-row').forEach(function(row) {
+                        row.classList.add('expanded');
+                    });
+                    document.querySelectorAll('.log-details').forEach(function(details) {
+                        details.classList.add('show');
+                    });
+                } else if (e.key === 'c' || e.key === 'C') {
+                    document.querySelectorAll('.log-row').forEach(function(row) {
+                        row.classList.remove('expanded');
+                    });
+                    document.querySelectorAll('.log-details').forEach(function(details) {
+                        details.classList.remove('show');
+                    });
+                }
+            }
+        });
+    </script>
+}

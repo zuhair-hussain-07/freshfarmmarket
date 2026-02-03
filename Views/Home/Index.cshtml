@@ -1,0 +1,210 @@
+﻿@model FreshFarmMarket.ViewModels.UserProfileViewModel?
+
+@{
+    ViewData["Title"] = "Home Page";
+}
+
+@if (User.Identity?.IsAuthenticated == true)
+{
+    @if (Model != null)
+    {
+        <div class="row">
+            <div class="col-md-4">
+                <div class="card shadow">
+                    <div class="card-header bg-success text-white">
+                        <h5 class="mb-0"><i class="bi bi-person-circle"></i> My Profile</h5>
+                    </div>
+                    <div class="card-body text-center">
+                        @if (!string.IsNullOrEmpty(Model.PhotoUrl))
+                        {
+                            <img src="@Model.PhotoUrl" alt="Profile Photo" class="rounded-circle mb-3" style="width: 150px; height: 150px; object-fit: cover;" onerror="this.src='/File/Placeholder'" />
+                        }
+                        else
+                        {
+                            <div class="bg-secondary rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 150px; height: 150px;">
+                                <i class="bi bi-person text-white" style="font-size: 4rem;"></i>
+                            </div>
+                        }
+                        <h4>@Html.DisplayFor(m => m.FullName)</h4>
+                        <p class="text-muted">@Html.DisplayFor(m => m.Email)</p>
+                        @if (User.IsInRole("Admin"))
+                        {
+                            <span class="badge bg-danger">Admin</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-success">Member</span>
+                        }
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-8">
+                <div class="card shadow">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0"><i class="bi bi-info-circle"></i> Profile Details</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label text-muted small">Gender</label>
+                                <p class="mb-0"><i class="bi bi-gender-ambiguous"></i> @Html.DisplayFor(m => m.Gender)</p>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-muted small">Mobile Number</label>
+                                <p class="mb-0"><i class="bi bi-phone"></i> @Html.DisplayFor(m => m.MobileNumber)</p>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label text-muted small">Delivery Address</label>
+                            <p class="mb-0"><i class="bi bi-geo-alt"></i> @Html.DisplayFor(m => m.DeliveryAddress)</p>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label text-muted small">Payment Method</label>
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-credit-card me-2"></i>
+                                <span id="creditCardMasked" class="font-monospace">@Html.DisplayFor(m => m.CreditCardMasked)</span>
+                                <span id="creditCardFull" class="font-monospace" style="display: none;">@Html.DisplayFor(m => m.CreditCardFull)</span>
+                                <button type="button" id="ccToggleBtn" class="btn btn-sm btn-outline-secondary ms-3" onclick="toggleCreditCard()" style="min-width: 110px;">
+                                    <i id="ccToggleIcon" class="bi bi-eye me-1"></i><span id="ccToggleText">Show</span>
+                                </button>
+                                <i class="bi bi-lock-fill text-success ms-2" title="Encrypted at rest"></i>
+                            </div>
+                        </div>
+                        
+                        @if (!string.IsNullOrEmpty(Model.AboutMe))
+                        {
+                            <div class="mb-3">
+                                <label class="form-label text-muted small">About Me</label>
+                                <p class="mb-0">@Html.DisplayFor(m => m.AboutMe)</p>
+                            </div>
+                        }
+                        
+                        <hr />
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <small class="text-muted">
+                                    <i class="bi bi-calendar-check"></i> Member since: @Model.MemberSince.ToString("MMMM dd, yyyy")
+                                </small>
+                            </div>
+                            <div class="col-md-6 text-md-end">
+                                @if (Model.LastLogin.HasValue)
+                                {
+                                    <small class="text-muted">
+                                        <i class="bi bi-clock-history"></i> Last login: @Model.LastLogin.Value.ToString("MMM dd, yyyy HH:mm")
+                                    </small>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- Logged in but no profile (e.g., Admin user) -->
+        <div class="text-center py-5">
+            <div class="mb-4">
+                <i class="bi bi-shield-check text-primary" style="font-size: 5rem;"></i>
+            </div>
+            <h1 class="display-4">Welcome, @User.Identity?.Name</h1>
+            <p class="lead text-muted">You are logged in to Fresh Farm Market.</p>
+            
+            @if (User.IsInRole("Admin"))
+            {
+                <div class="alert alert-info d-inline-block mt-3">
+                    <i class="bi bi-info-circle me-2"></i>
+                    You are logged in as an <strong>Administrator</strong>.
+                </div>
+                <hr class="my-4" />
+                <p>Access the admin dashboard to manage users and view system logs.</p>
+                <a asp-controller="Admin" asp-action="Index" class="btn btn-primary btn-lg">
+                    <i class="bi bi-speedometer2"></i> Go to Admin Dashboard
+                </a>
+            }
+            else
+            {
+                <hr class="my-4" />
+                <p>Browse our fresh products and enjoy your shopping experience.</p>
+                <a asp-controller="Account" asp-action="ChangePassword" class="btn btn-outline-primary">
+                    <i class="bi bi-key"></i> Change Password
+                </a>
+            }
+        </div>
+    }
+}
+else
+{
+    <div class="text-center py-5">
+        <div class="mb-4">
+            <i class="bi bi-shop text-success" style="font-size: 5rem;"></i>
+        </div>
+        <h1 class="display-4">Welcome to Fresh Farm Market</h1>
+        <p class="lead text-muted">Your one-stop destination for fresh farm produce delivered to your doorstep.</p>
+        <hr class="my-4" />
+        <p>Join our community of food lovers and enjoy the freshest ingredients.</p>
+        <div class="d-flex justify-content-center gap-3">
+            <a asp-controller="Account" asp-action="Register" class="btn btn-success btn-lg">
+                <i class="bi bi-person-plus"></i> Create Account
+            </a>
+            <a asp-controller="Account" asp-action="Login" class="btn btn-outline-primary btn-lg">
+                <i class="bi bi-box-arrow-in-right"></i> Login
+            </a>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        var ccTimeout = null;
+        
+        function toggleCreditCard() {
+            var maskedEl = document.getElementById('creditCardMasked');
+            var fullEl = document.getElementById('creditCardFull');
+            var icon = document.getElementById('ccToggleIcon');
+            var textEl = document.getElementById('ccToggleText');
+            var btn = document.getElementById('ccToggleBtn');
+            
+            // Clear any existing timeout
+            if (ccTimeout) {
+                clearTimeout(ccTimeout);
+                ccTimeout = null;
+            }
+            
+            if (maskedEl.style.display !== 'none') {
+                // Show full card
+                maskedEl.style.display = 'none';
+                fullEl.style.display = 'inline';
+                icon.classList.remove('bi-eye');
+                icon.classList.add('bi-eye-slash');
+                textEl.textContent = 'Hide';
+                btn.classList.remove('btn-outline-secondary');
+                btn.classList.add('btn-secondary');
+                
+                // Auto-hide after 5 seconds for security
+                ccTimeout = setTimeout(function() {
+                    maskedEl.style.display = 'inline';
+                    fullEl.style.display = 'none';
+                    icon.classList.remove('bi-eye-slash');
+                    icon.classList.add('bi-eye');
+                    textEl.textContent = 'Show';
+                    btn.classList.remove('btn-secondary');
+                    btn.classList.add('btn-outline-secondary');
+                }, 5000);
+            } else {
+                // Hide full card
+                maskedEl.style.display = 'inline';
+                fullEl.style.display = 'none';
+                icon.classList.remove('bi-eye-slash');
+                icon.classList.add('bi-eye');
+                textEl.textContent = 'Show';
+                btn.classList.remove('btn-secondary');
+                btn.classList.add('btn-outline-secondary');
+            }
+        }
+    </script>
+}

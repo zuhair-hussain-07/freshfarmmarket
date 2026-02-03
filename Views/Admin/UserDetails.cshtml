@@ -1,0 +1,173 @@
+@model FreshFarmMarket.ViewModels.UserManagementViewModel
+
+@{
+    ViewData["Title"] = "User Details";
+}
+
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1><i class="bi bi-person"></i> User Details</h1>
+        <a asp-action="Users" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Back to Users
+        </a>
+    </div>
+    
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-person-badge"></i> Account Information</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-borderless">
+                        <tr>
+                            <th width="40%">Email:</th>
+                            <td>@Model.Email</td>
+                        </tr>
+                        <tr>
+                            <th>Full Name:</th>
+                            <td>@(Model.FullName ?? "Not set")</td>
+                        </tr>
+                        <tr>
+                            <th>Roles:</th>
+                            <td>
+                                @foreach (var role in Model.Roles)
+                                {
+                                    <span class="badge @(role == "Admin" ? "bg-danger" : "bg-secondary")">@role</span>
+                                }
+                                @if (!Model.Roles.Any())
+                                {
+                                    <span class="text-muted">No roles assigned</span>
+                                }
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Created:</th>
+                            <td>@Model.CreatedAt.ToString("f")</td>
+                        </tr>
+                        <tr>
+                            <th>Last Login:</th>
+                            <td>
+                                @if (Model.LastLoginAt.HasValue)
+                                {
+                                    @Model.LastLoginAt.Value.ToString("f")
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Never logged in</span>
+                                }
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6">
+            <div class="card @(Model.IsLockedOut ? "border-warning" : "border-success")">
+                <div class="card-header @(Model.IsLockedOut ? "bg-warning text-dark" : "bg-success text-white")">
+                    <h5 class="mb-0">
+                        @if (Model.IsLockedOut)
+                        {
+                            <i class="bi bi-lock"></i>
+                            <text>Account Locked</text>
+                        }
+                        else
+                        {
+                            <i class="bi bi-unlock"></i>
+                            <text>Account Active</text>
+                        }
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-borderless">
+                        <tr>
+                            <th width="50%">Status:</th>
+                            <td>
+                                @if (Model.IsLockedOut)
+                                {
+                                    <span class="badge bg-warning text-dark">Locked Out</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success">Active</span>
+                                }
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Failed Attempts:</th>
+                            <td>
+                                <span class="@(Model.AccessFailedCount > 0 ? "text-danger fw-bold" : "")">
+                                    @Model.AccessFailedCount / 3
+                                </span>
+                            </td>
+                        </tr>
+                        @if (Model.IsLockedOut && Model.LockoutEnd.HasValue)
+                        {
+                            <tr>
+                                <th>Locked Until:</th>
+                                <td>@Model.LockoutEnd.Value.LocalDateTime.ToString("f")</td>
+                            </tr>
+                            <tr>
+                                <th>Time Remaining:</th>
+                                <td>
+                                    @{
+                                        var remaining = Model.LockoutEnd.Value - DateTimeOffset.Now;
+                                        if (remaining.TotalSeconds > 0)
+                                        {
+                                            @($"{(int)remaining.TotalMinutes} min {remaining.Seconds} sec")
+                                        }
+                                        else
+                                        {
+                                            <span class="text-success">Ready to unlock</span>
+                                        }
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </table>
+                    
+                    <hr />
+                    
+                    <div class="d-grid gap-2">
+                        @if (Model.IsLockedOut)
+                        {
+                            <form asp-action="UnlockUser" method="post">
+                                <input type="hidden" name="userId" value="@Model.Id" />
+                                <button type="submit" class="btn btn-success w-100">
+                                    <i class="bi bi-unlock"></i> Unlock Account Now
+                                </button>
+                            </form>
+                        }
+                        else if (!Model.Roles.Contains("Admin"))
+                        {
+                            <form asp-action="LockUser" method="post">
+                                <input type="hidden" name="userId" value="@Model.Id" />
+                                <div class="input-group mb-2">
+                                    <span class="input-group-text">Lock for</span>
+                                    <select name="durationMinutes" class="form-select">
+                                        <option value="5">5 minutes</option>
+                                        <option value="15">15 minutes</option>
+                                        <option value="30" selected>30 minutes</option>
+                                        <option value="60">1 hour</option>
+                                        <option value="1440">24 hours</option>
+                                    </select>
+                                </div>
+                                <button type="submit" class="btn btn-warning w-100" 
+                                        onclick="return confirm('Are you sure you want to lock this account?');">
+                                    <i class="bi bi-lock"></i> Lock Account
+                                </button>
+                            </form>
+                        }
+                        else
+                        {
+                            <div class="alert alert-info mb-0">
+                                <i class="bi bi-info-circle"></i> Admin accounts cannot be locked from this interface.
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

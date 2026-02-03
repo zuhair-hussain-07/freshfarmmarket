@@ -1,0 +1,294 @@
+@model FreshFarmMarket.ViewModels.RegisterViewModel
+
+@{
+    ViewData["Title"] = "Register";
+    var siteKey = ViewData["RecaptchaSiteKey"] as string ?? "";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="card shadow">
+            <div class="card-header bg-success text-white">
+                <h4 class="mb-0"><i class="bi bi-person-plus"></i> Create Account</h4>
+            </div>
+            <div class="card-body">
+                <form id="registerForm" asp-action="Register" asp-controller="Account" method="post" enctype="multipart/form-data">
+                    <input type="hidden" id="g-recaptcha-response" name="g-recaptcha-response" />
+                    <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+                    <h5 class="text-muted mb-3">Account Information</h5>
+                    
+                    <div class="mb-3">
+                        <label asp-for="Email" class="form-label"></label>
+                        <input asp-for="Email" class="form-control" placeholder="name@example.com" autocomplete="email" />
+                        <span asp-validation-for="Email" class="text-danger"></span>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="Password" class="form-label"></label>
+                            <input asp-for="Password" class="form-control" autocomplete="new-password" id="Password" />
+                            <span asp-validation-for="Password" class="text-danger"></span>
+                            
+                            <!-- Password Strength Indicator -->
+                            <div id="password-strength" class="mt-2">
+                                <div class="progress mb-2" style="height: 6px;">
+                                    <div id="strength-bar" class="progress-bar" role="progressbar" style="width: 0%"></div>
+                                </div>
+                                <small id="strength-text" class="text-muted">Password strength: <span>None</span></small>
+                                <ul class="list-unstyled small mt-2 mb-0" id="password-rules">
+                                    <li id="rule-length" class="text-danger"><i class="bi bi-x-circle-fill"></i> At least 12 characters</li>
+                                    <li id="rule-upper" class="text-danger"><i class="bi bi-x-circle-fill"></i> At least one uppercase letter (A-Z)</li>
+                                    <li id="rule-lower" class="text-danger"><i class="bi bi-x-circle-fill"></i> At least one lowercase letter (a-z)</li>
+                                    <li id="rule-digit" class="text-danger"><i class="bi bi-x-circle-fill"></i> At least one digit (0-9)</li>
+                                    <li id="rule-special" class="text-danger"><i class="bi bi-x-circle-fill"></i> At least one special character (!@@#$%^&*)</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="ConfirmPassword" class="form-label"></label>
+                            <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" id="ConfirmPassword" />
+                            <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
+                            <div id="password-match" class="mt-2" style="display: none;">
+                                <small id="match-text"></small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr class="my-4" />
+                    <h5 class="text-muted mb-3">Personal Information</h5>
+
+                    <div class="mb-3">
+                        <label asp-for="FullName" class="form-label"></label>
+                        <input asp-for="FullName" class="form-control" placeholder="John Doe" autocomplete="name" />
+                        <span asp-validation-for="FullName" class="text-danger"></span>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="Gender" class="form-label"></label>
+                            <select asp-for="Gender" class="form-select">
+                                <option value="">-- Select Gender --</option>
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
+                                <option value="Other">Other</option>
+                                <option value="Prefer not to say">Prefer not to say</option>
+                            </select>
+                            <span asp-validation-for="Gender" class="text-danger"></span>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="MobileNumber" class="form-label"></label>
+                            <input asp-for="MobileNumber" class="form-control" placeholder="91234567" autocomplete="tel" />
+                            <span asp-validation-for="MobileNumber" class="text-danger"></span>
+                            <small class="text-muted">8 digits starting with 6, 8, or 9</small>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="DeliveryAddress" class="form-label"></label>
+                        <textarea asp-for="DeliveryAddress" class="form-control" rows="3" placeholder="Block 123, Street Name, #01-234, Singapore 123456" autocomplete="street-address"></textarea>
+                        <span asp-validation-for="DeliveryAddress" class="text-danger"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="CreditCardNumber" class="form-label"></label>
+                        <input asp-for="CreditCardNumber" class="form-control" placeholder="4111111111111111" autocomplete="cc-number" />
+                        <span asp-validation-for="CreditCardNumber" class="text-danger"></span>
+                        <small class="text-muted"><i class="bi bi-lock"></i> Your card number is encrypted and stored securely</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="AboutMe" class="form-label"></label>
+                        <textarea asp-for="AboutMe" class="form-control" rows="3" placeholder="Tell us about yourself (optional)..."></textarea>
+                        <span asp-validation-for="AboutMe" class="text-danger"></span>
+                        <small class="text-muted">Special characters are allowed</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Photo" class="form-label"></label>
+                        <input asp-for="Photo" type="file" class="form-control" accept=".jpg,.jpeg,image/jpeg" />
+                        <span asp-validation-for="Photo" class="text-danger"></span>
+                        <small class="text-muted">JPG/JPEG only, max 2MB</small>
+                    </div>
+
+                    <div class="d-grid gap-2 mt-4">
+                        <button type="submit" class="btn btn-success btn-lg" id="registerBtn">
+                            <i class="bi bi-person-plus"></i> Create Account
+                        </button>
+                    </div>
+                    
+                    <div class="text-center mt-3">
+                        <small class="text-muted">
+                            Protected by reCAPTCHA. 
+                            <a href="https://policies.google.com/privacy" target="_blank">Privacy</a> · 
+                            <a href="https://policies.google.com/terms" target="_blank">Terms</a>
+                        </small>
+                    </div>
+
+                    <div class="text-center mt-3">
+                        <p class="text-muted">
+                            Already have an account? 
+                            <a asp-controller="Account" asp-action="Login">Login here</a>
+                        </p>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="https://www.google.com/recaptcha/api.js?render=@siteKey"></script>
+    <script>
+        // reCAPTCHA v3 form submission
+        document.getElementById('registerForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const form = this;
+            const submitBtn = document.getElementById('registerBtn');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Verifying...';
+            
+            grecaptcha.ready(function() {
+                grecaptcha.execute('@siteKey', { action: 'register' }).then(function(token) {
+                    document.getElementById('g-recaptcha-response').value = token;
+                    form.submit();
+                }).catch(function(err) {
+                    console.error('reCAPTCHA error:', err);
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="bi bi-person-plus"></i> Create Account';
+                    alert('reCAPTCHA verification failed. Please try again.');
+                });
+            });
+        });
+
+        // Client-side photo validation
+        document.getElementById('Photo').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                // Check file size (2MB max)
+                if (file.size > 2 * 1024 * 1024) {
+                    alert('File size must be less than 2MB');
+                    e.target.value = '';
+                    return;
+                }
+                // Check file type
+                if (!file.type.match('image/jpeg')) {
+                    alert('Only JPG/JPEG files are allowed');
+                    e.target.value = '';
+                    return;
+                }
+            }
+        });
+
+        // Real-time password strength validation
+        const passwordInput = document.getElementById('Password');
+        const confirmInput = document.getElementById('ConfirmPassword');
+        const strengthBar = document.getElementById('strength-bar');
+        const strengthText = document.getElementById('strength-text').querySelector('span');
+        const matchDiv = document.getElementById('password-match');
+        const matchText = document.getElementById('match-text');
+
+        // Rule elements
+        const ruleLength = document.getElementById('rule-length');
+        const ruleUpper = document.getElementById('rule-upper');
+        const ruleLower = document.getElementById('rule-lower');
+        const ruleDigit = document.getElementById('rule-digit');
+        const ruleSpecial = document.getElementById('rule-special');
+
+        function updateRule(element, passed, text) {
+            if (passed) {
+                element.className = 'text-success';
+                element.innerHTML = '<i class="bi bi-check-circle-fill"></i> ' + text;
+            } else {
+                element.className = 'text-danger';
+                element.innerHTML = '<i class="bi bi-x-circle-fill"></i> ' + text;
+            }
+        }
+
+        function checkPasswordStrength(password) {
+            let score = 0;
+            const rules = {
+                length: password.length >= 12,
+                upper: /[A-Z]/.test(password),
+                lower: /[a-z]/.test(password),
+                digit: /\d/.test(password),
+                special: /[^a-zA-Z0-9]/.test(password)
+            };
+
+            // Update rule indicators with checkmarks
+            updateRule(ruleLength, rules.length, 'At least 12 characters');
+            updateRule(ruleUpper, rules.upper, 'At least one uppercase letter (A-Z)');
+            updateRule(ruleLower, rules.lower, 'At least one lowercase letter (a-z)');
+            updateRule(ruleDigit, rules.digit, 'At least one digit (0-9)');
+            updateRule(ruleSpecial, rules.special, 'At least one special character');
+
+            // Calculate score
+            if (rules.length) score++;
+            if (rules.upper) score++;
+            if (rules.lower) score++;
+            if (rules.digit) score++;
+            if (rules.special) score++;
+
+            // Bonus for extra length
+            if (password.length >= 16) score += 0.5;
+            if (password.length >= 20) score += 0.5;
+
+            return { score, allPassed: Object.values(rules).every(v => v) };
+        }
+
+        function updateStrengthIndicator(score, allPassed) {
+            let width, color, text;
+
+            if (score === 0) {
+                width = 0; color = ''; text = 'None';
+            } else if (score < 3) {
+                width = 20; color = 'bg-danger'; text = 'Weak';
+            } else if (score < 4) {
+                width = 40; color = 'bg-warning'; text = 'Fair';
+            } else if (score < 5) {
+                width = 60; color = 'bg-info'; text = 'Good';
+            } else if (allPassed && score >= 5) {
+                width = 80; color = 'bg-primary'; text = 'Strong';
+            }
+            
+            if (allPassed && score >= 5.5) {
+                width = 100; color = 'bg-success'; text = 'Excellent';
+            }
+
+            strengthBar.style.width = width + '%';
+            strengthBar.className = 'progress-bar ' + color;
+            strengthText.textContent = text;
+            strengthText.className = color.replace('bg-', 'text-');
+        }
+
+        function checkPasswordMatch() {
+            const password = passwordInput.value;
+            const confirm = confirmInput.value;
+
+            if (confirm.length === 0) {
+                matchDiv.style.display = 'none';
+                return;
+            }
+
+            matchDiv.style.display = 'block';
+            if (password === confirm) {
+                matchText.innerHTML = '<i class="bi bi-check-circle text-success"></i> Passwords match';
+                matchText.className = 'text-success';
+            } else {
+                matchText.innerHTML = '<i class="bi bi-x-circle text-danger"></i> Passwords do not match';
+                matchText.className = 'text-danger';
+            }
+        }
+
+        passwordInput.addEventListener('input', function() {
+            const { score, allPassed } = checkPasswordStrength(this.value);
+            updateStrengthIndicator(score, allPassed);
+            checkPasswordMatch();
+        });
+
+        confirmInput.addEventListener('input', checkPasswordMatch);
+    </script>
+}
+

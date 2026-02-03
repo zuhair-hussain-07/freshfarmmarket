@@ -1,0 +1,224 @@
+@model FreshFarmMarket.ViewModels.TwoFactorViewModel
+
+@{
+    ViewData["Title"] = "Two-Factor Authentication";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-5 col-lg-4">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white text-center">
+                <h4 class="mb-0"><i class="bi bi-shield-lock"></i> Verify Your Identity</h4>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <div class="mb-3">
+                        <i class="bi bi-envelope-check text-primary" style="font-size: 3rem;"></i>
+                    </div>
+                    <p class="text-muted">
+                        We've sent a verification code to<br />
+                        <strong>@Model.Email</strong>
+                    </p>
+                </div>
+
+                <form id="verifyForm" asp-action="VerifyTwoFactor" method="post">
+                    <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="OtpCode" class="form-label">Enter 6-digit code</label>
+                        <input asp-for="OtpCode" class="form-control form-control-lg text-center" 
+                               maxlength="6" pattern="\d{6}" inputmode="numeric" 
+                               autocomplete="one-time-code" autofocus
+                               style="letter-spacing: 0.5em; font-size: 1.5rem;" />
+                        <span asp-validation-for="OtpCode" class="text-danger"></span>
+                    </div>
+
+                    <!-- Countdown Timer -->
+                    <div class="text-center mb-3">
+                        <div id="timer-container">
+                            <i class="bi bi-clock"></i>
+                            <span id="timer-text">Code expires in </span>
+                            <span id="countdown" class="fw-bold text-danger">@(Model.RemainingSeconds / 60):@((Model.RemainingSeconds ?? 0) % 60)</span>
+                        </div>
+                        <div id="expired-message" class="text-danger" style="display: none;">
+                            <i class="bi bi-exclamation-circle"></i> Code expired. Please request a new one.
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-2 mb-3">
+                        <button type="submit" class="btn btn-primary btn-lg" id="verifyBtn">
+                            <i class="bi bi-check-circle"></i> Verify
+                        </button>
+                    </div>
+                </form>
+
+                <hr />
+
+                <!-- Resend Section -->
+                <div class="text-center">
+                    <p class="text-muted small mb-2">Didn't receive the code?</p>
+                    <button type="button" id="resendBtn" class="btn btn-outline-secondary btn-sm"
+                            @(Model.CanResend ? "" : "disabled")>
+                        <i class="bi bi-arrow-repeat"></i> 
+                        <span id="resend-text">Resend Code</span>
+                    </button>
+                    <div id="resend-info" class="small text-muted mt-2">
+                        @if (Model.ResendCooldownSeconds > 0)
+                        {
+                            <span id="cooldown-text">Wait <span id="cooldown">@Model.ResendCooldownSeconds</span>s</span>
+                        }
+                        <span id="resends-remaining">@Model.ResendsRemaining resend(s) remaining</span>
+                    </div>
+                </div>
+
+                <div class="text-center mt-4">
+                    <a asp-action="Login" class="text-muted small">
+                        <i class="bi bi-arrow-left"></i> Back to Login
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        // Countdown timer for OTP expiration
+        let remainingSeconds = @(Model.RemainingSeconds ?? 300);
+        let cooldownSeconds = @Model.ResendCooldownSeconds;
+        let resendsRemaining = @Model.ResendsRemaining;
+
+        const countdownEl = document.getElementById('countdown');
+        const timerContainer = document.getElementById('timer-container');
+        const expiredMessage = document.getElementById('expired-message');
+        const verifyBtn = document.getElementById('verifyBtn');
+        const resendBtn = document.getElementById('resendBtn');
+        const cooldownTextEl = document.getElementById('cooldown-text');
+        const cooldownEl = document.getElementById('cooldown');
+        const resendsRemainingEl = document.getElementById('resends-remaining');
+
+        // Format time as M:SS
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // Update OTP expiration countdown
+        function updateTimer() {
+            if (remainingSeconds > 0) {
+                remainingSeconds--;
+                countdownEl.textContent = formatTime(remainingSeconds);
+                
+                if (remainingSeconds <= 60) {
+                    countdownEl.classList.add('text-danger');
+                }
+            } else {
+                timerContainer.style.display = 'none';
+                expiredMessage.style.display = 'block';
+                verifyBtn.disabled = true;
+            }
+        }
+
+        // Update resend cooldown
+        function updateCooldown() {
+            if (cooldownSeconds > 0) {
+                cooldownSeconds--;
+                if (cooldownEl) {
+                    cooldownEl.textContent = cooldownSeconds;
+                }
+                
+                if (cooldownSeconds <= 0) {
+                    if (cooldownTextEl) {
+                        cooldownTextEl.style.display = 'none';
+                    }
+                    if (resendsRemaining > 0) {
+                        resendBtn.disabled = false;
+                    }
+                }
+            }
+        }
+
+        // Start timers
+        setInterval(updateTimer, 1000);
+        setInterval(updateCooldown, 1000);
+
+        // Auto-focus and auto-submit when 6 digits entered
+        const otpInput = document.getElementById('OtpCode');
+        otpInput.addEventListener('input', function() {
+            this.value = this.value.replace(/[^0-9]/g, '');
+            if (this.value.length === 6 && remainingSeconds > 0) {
+                document.getElementById('verifyForm').submit();
+            }
+        });
+
+        // Resend OTP via AJAX
+        resendBtn.addEventListener('click', async function() {
+            if (this.disabled) return;
+            
+            this.disabled = true;
+            const originalText = document.getElementById('resend-text').textContent;
+            document.getElementById('resend-text').textContent = 'Sending...';
+
+            try {
+                const response = await fetch('@Url.Action("ResendOtp")', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                    }
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    // Reset timer
+                    remainingSeconds = data.remainingSeconds || 300;
+                    countdownEl.textContent = formatTime(remainingSeconds);
+                    timerContainer.style.display = 'block';
+                    expiredMessage.style.display = 'none';
+                    verifyBtn.disabled = false;
+                    countdownEl.classList.remove('text-danger');
+
+                    // Update resend info
+                    resendsRemaining = data.resendsRemaining;
+                    resendsRemainingEl.textContent = `${resendsRemaining} resend(s) remaining`;
+                    
+                    // Start cooldown
+                    cooldownSeconds = 60;
+                    if (!cooldownTextEl) {
+                        const info = document.getElementById('resend-info');
+                        const span = document.createElement('span');
+                        span.id = 'cooldown-text';
+                        span.innerHTML = 'Wait <span id="cooldown">60</span>s ';
+                        info.insertBefore(span, info.firstChild);
+                    } else {
+                        cooldownTextEl.style.display = 'inline';
+                        cooldownEl.textContent = '60';
+                    }
+
+                    // Show success message
+                    alert(data.message);
+                    
+                    // Clear input
+                    otpInput.value = '';
+                    otpInput.focus();
+                } else {
+                    alert(data.message);
+                    if (data.cooldown) {
+                        cooldownSeconds = data.cooldown;
+                    }
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Failed to resend code. Please try again.');
+            }
+
+            document.getElementById('resend-text').textContent = originalText;
+            if (resendsRemaining <= 0 || cooldownSeconds > 0) {
+                this.disabled = true;
+            }
+        });
+    </script>
+}
