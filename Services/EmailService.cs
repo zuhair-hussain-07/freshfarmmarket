@@ -114,20 +114,24 @@ public class EmailService : IEmailService
 
             if (response.IsSuccessStatusCode)
             {
-                _logger.LogInformation("Email sent successfully to {Email}, Subject: {Subject}", toEmail, subject);
+                // Mask email address in logs to prevent exposure of private information
+                _logger.LogInformation("Email sent successfully to {Email}, Subject: {Subject}", 
+                    MaskEmail(toEmail), subject);
                 return true;
             }
             else
             {
                 var body = await response.Body.ReadAsStringAsync();
-                _logger.LogError("Failed to send email to {Email}. Status: {Status}, Body: {Body}", 
-                    toEmail, response.StatusCode, body);
+                // Mask email and sanitize response body to prevent sensitive data exposure
+                _logger.LogError("Failed to send email to {Email}. Status: {Status}", 
+                    MaskEmail(toEmail), response.StatusCode);
                 return false;
             }
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error sending email to {Email}", toEmail);
+            // Mask email in error logs
+            _logger.LogError(ex, "Error sending email to {Email}", MaskEmail(toEmail));
             return false;
         }
     }
@@ -139,5 +143,28 @@ public class EmailService : IEmailService
             .Replace("&nbsp;", " ")
             .Replace("  ", " ")
             .Trim();
+    }
+
+    /// <summary>
+    /// Mask email address in logs to protect user privacy.
+    /// Shows first 2 chars, then ***, then domain.
+    /// </summary>
+    private static string MaskEmail(string email)
+    {
+        if (string.IsNullOrEmpty(email))
+            return "***";
+
+        var atIndex = email.IndexOf('@');
+        if (atIndex <= 0)
+            return "***@***";
+
+        var localPart = email[..atIndex];
+        var domain = email[(atIndex + 1)..];
+
+        // Show first 2 characters of local part if available
+        var visibleChars = Math.Min(2, localPart.Length);
+        var maskedLocal = localPart[..visibleChars] + "***";
+
+        return $"{maskedLocal}@{domain}";
     }
 }

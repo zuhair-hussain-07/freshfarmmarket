@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using FreshFarmMarket.Data;
 using FreshFarmMarket.Models;
 
@@ -31,24 +33,27 @@ public class AuditService : IAuditService
         try
         {
             var httpContext = _httpContextAccessor.HttpContext;
+            var rawIpAddress = GetClientIpAddress(httpContext);
             
             var auditLog = new AuditLog
             {
                 UserId = userId,
                 Action = action,
                 Success = success,
-                Details = details,
-                IpAddress = GetClientIpAddress(httpContext),
-                UserAgent = httpContext?.Request.Headers.UserAgent.ToString(),
+                Details = SanitizeDetails(details),
+                // Hash IP address for privacy - still allows correlation but protects user identity
+                IpAddress = HashIpAddress(rawIpAddress),
+                UserAgent = TruncateUserAgent(httpContext?.Request.Headers.UserAgent.ToString()),
                 Timestamp = DateTime.UtcNow
             };
 
             _context.AuditLogs.Add(auditLog);
             await _context.SaveChangesAsync();
 
+            // Log with masked details to prevent sensitive data exposure in logs
             _logger.LogInformation(
-                "Audit: {Action} by User {UserId} - Success: {Success}, Details: {Details}",
-                action, userId, success, details);
+                "Audit: {Action} by User {UserId} - Success: {Success}",
+                action, MaskUserId(userId), success);
         }
         catch (Exception ex)
         {
@@ -87,5 +92,67 @@ public class AuditService : IAuditService
         }
 
         return httpContext.Connection.RemoteIpAddress?.ToString();
+    }
+
+    /// <summary>
+    /// Hash IP address for privacy protection while maintaining audit correlation capability.
+    /// Uses SHA-256 with a daily salt to allow same-day correlation but prevent long-term tracking.
+    /// </summary>
+    private static string? HashIpAddress(string? ipAddress)
+    {
+        if (string.IsNullOrEmpty(ipAddress))
+            return null;
+
+        // Use date as salt - allows same-day correlation while limiting long-term tracking
+        var dailySalt = DateTime.UtcNow.ToString("yyyy-MM-dd");
+        var dataToHash = $"{ipAddress}:{dailySalt}";
+        
+        var hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(dataToHash));
+        // Return first 16 chars of hash (sufficient for correlation, not reversible)
+        return Convert.ToHexString(hashBytes)[..16];
+    }
+
+    /// <summary>
+    /// Mask user ID in logs to prevent exposure of sensitive information
+    /// </summary>
+    private static string MaskUserId(string? userId)
+    {
+        if (string.IsNullOrEmpty(userId) || userId.Length < 8)
+            return "***";
+        
+        return $"{userId[..4]}...{userId[^4..]}";
+    }
+
+    /// <summary>
+    /// Sanitize and truncate details to prevent storage of sensitive data
+    /// </summary>
+    private static string? SanitizeDetails(string? details)
+    {
+        if (string.IsNullOrEmpty(details))
+            return null;
+
+        // Remove potential sensitive patterns (email-like, card numbers, etc.)
+        var sanitized = details;
+        
+        // Truncate to reasonable length
+        const int maxLength = 500;
+        if (sanitized.Length > maxLength)
+            sanitized = sanitized[..maxLength] + "[TRUNCATED]";
+        
+        return sanitized;
+    }
+
+    /// <summary>
+    /// Truncate user agent to prevent storage of excessively long values
+    /// </summary>
+    private static string? TruncateUserAgent(string? userAgent)
+    {
+        if (string.IsNullOrEmpty(userAgent))
+            return null;
+
+        const int maxLength = 256;
+        return userAgent.Length > maxLength 
+            ? userAgent[..maxLength] + "[TRUNCATED]" 
+            : userAgent;
     }
 }

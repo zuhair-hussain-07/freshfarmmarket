@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -32,10 +33,12 @@ public class ErrorController : Controller
         var requestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier;
         var model = ErrorViewModel.Create(statusCode, requestId);
         
-        // Log the error with context
-        var path = HttpContext.Features.Get<IStatusCodeReExecuteFeature>()?.OriginalPath ?? "unknown";
+        // Log the error with context - sanitize user input to prevent log injection
+        var rawPath = HttpContext.Features.Get<IStatusCodeReExecuteFeature>()?.OriginalPath ?? "unknown";
+        var path = SanitizeLogInput(rawPath);
         var method = HttpContext.Request.Method;
-        var user = User.Identity?.Name ?? "anonymous";
+        var rawUser = User.Identity?.Name ?? "anonymous";
+        var user = SanitizeLogInput(rawUser);
         
         switch (statusCode)
         {
@@ -87,8 +90,10 @@ public class ErrorController : Controller
         if (exceptionFeature != null)
         {
             var exception = exceptionFeature.Error;
-            var path = exceptionFeature.Path;
-            var user = User.Identity?.Name ?? "anonymous";
+            // Sanitize user-controllable input to prevent log injection
+            var path = SanitizeLogInput(exceptionFeature.Path);
+            var user = SanitizeLogInput(User.Identity?.Name ?? "anonymous");
+            var exceptionMessage = SanitizeLogInput(exception.Message);
             
             // Log FULL exception details internally (for developers)
             _logger.LogError(
@@ -96,7 +101,7 @@ public class ErrorController : Controller
                 "Unhandled exception - Path: {Path}, User: {User}, RequestId: {RequestId}, " +
                 "ExceptionType: {ExceptionType}, Message: {Message}",
                 path, user, requestId,
-                exception.GetType().Name, exception.Message);
+                exception.GetType().Name, exceptionMessage);
             
             // Log inner exceptions if present
             var innerException = exception.InnerException;
@@ -139,5 +144,27 @@ public class ErrorController : Controller
             "argument" => throw new ArgumentException("Test argument exception"),
             _ => Content("Use /Error/Test/404, /Error/Test/403, /Error/Test/401, /Error/Test/400, /Error/Test/exception, /Error/Test/null, or /Error/Test/argument")
         };
+    }
+
+    /// <summary>
+    /// Sanitize user input before logging to prevent log injection attacks.
+    /// Removes newlines, carriage returns, and other control characters that could
+    /// be used to forge log entries or inject malicious content.
+    /// </summary>
+    private static string SanitizeLogInput(string? input)
+    {
+        if (string.IsNullOrEmpty(input))
+            return string.Empty;
+        
+        // Remove newlines, carriage returns, tabs, and other control characters
+        // that could be used for log injection attacks
+        var sanitized = Regex.Replace(input, @"[\r\n\t\x00-\x1F\x7F]", "_");
+        
+        // Limit length to prevent log flooding
+        const int maxLength = 500;
+        if (sanitized.Length > maxLength)
+            sanitized = sanitized.Substring(0, maxLength) + "[TRUNCATED]";
+        
+        return sanitized;
     }
 }

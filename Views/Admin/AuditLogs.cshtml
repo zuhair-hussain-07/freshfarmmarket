@@ -466,9 +466,22 @@
 
 @section Scripts {
     <script>
+        // Use safe DOM manipulation to prevent XSS
         function toggleLogDetails(logId) {
-            var row = document.querySelector('[data-log-id="' + logId + '"]');
-            var details = document.getElementById('details-' + logId);
+            // Validate logId is a number to prevent injection
+            if (typeof logId !== 'number' || !Number.isInteger(logId)) {
+                console.error('Invalid log ID');
+                return;
+            }
+            
+            // Use safe attribute selector with escaped value
+            var row = document.querySelector('[data-log-id="' + CSS.escape(String(logId)) + '"]');
+            var details = document.getElementById('details-' + CSS.escape(String(logId)));
+            
+            if (!row || !details) {
+                console.error('Log row or details not found');
+                return;
+            }
             
             // Close all other expanded rows first
             document.querySelectorAll('.log-row.expanded').forEach(function(r) {
